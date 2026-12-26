@@ -20,8 +20,8 @@ several approvals in a row, expired approvals, questions with choices.
 
 ## Next
 
-1. **Live test**: replace the bridge on the author's channel and use it for a week. Check a real
-   photo first.
+1. **Live test**: use it on the author's channel for a week. Still to see there: an answer that takes
+   more than five minutes, and one too long for a single reply.
 2. **Korean notices**: approval details and confirmations arrive in Hermes' language setting.
    Check them with Hermes set to Korean.
 3. **Release**: tag, public repository. The official catalog has to wait (decision 7).
