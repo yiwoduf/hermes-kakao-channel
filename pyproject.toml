@@ -1,0 +1,34 @@
+[project]
+name = "hermes-kakao-channel"
+version = "0.1.0"
+description = "KakaoTalk Channel plugin for Hermes Agent"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []  # aiohttp comes with Hermes' messaging extra
+
+[dependency-groups]
+dev = ["aiohttp>=3.10,<4", "mypy>=1.13", "pydantic>=2", "pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "ASYNC110"]
+
+[tool.mypy]
+strict = true
+files = ["kakao_channel"]
+explicit_package_bases = true  # the root __init__.py is the plugin entry, not a package
+mypy_path = "."
+
+[[tool.mypy.overrides]]
+module = ["hermes_sdk.*"]
+ignore_missing_imports = true

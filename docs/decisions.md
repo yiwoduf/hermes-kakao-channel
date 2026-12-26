@@ -1,0 +1,37 @@
+# Decisions
+
+Newest last. Add an entry instead of rewriting an old one.
+
+## 1. A plugin, not a separate bridge (2026-12-25)
+
+A prototype FastAPI bridge proved the Kakao side. As a plugin it starts with Hermes, needs no API
+server or API key, and gets sessions, slash commands and approvals from the gateway.
+
+## 2. Our own plugin, although a pull request exists (2026-12-25)
+
+<https://github.com/NousResearch/hermes-agent/pull/56931> has been open since July 2026. It uses
+the registration API Hermes has since deprecated and stops waiting after 50 s. If it is merged,
+offer our delivery model there rather than compete with a bundled plugin.
+
+Also reviewed: `ebrAIn-Lab-3B/hermes-kakao-talkchannel-plugin` (messages pass through a third
+party's relay) and `wo-o/hermes-kakao-bridge` (turns approvals off). Neither has a license, so
+their code must not be copied.
+
+## 3. Only `hermes_sdk` (2026-12-25)
+
+The plugin catalog requires it for new plugins. The SDK is in beta, so Hermes imports are kept to
+two files.
+
+## 4. Send after a short pause, not at the end of the turn (2026-12-25)
+
+An approval prompt arrives while the turn is still running and the turn waits for the answer.
+Holding text until the turn ends would deadlock. A 0.7 s pause still joins split answers.
+
+## 5. The only allowed user is the home chat (2026-12-26)
+
+Hermes otherwise sends a "no home channel" notice first, and it used up the single callback. It
+also gives scheduled jobs a place: their results wait in the outbox.
+
+## 6. No new dependencies (2026-12-25)
+
+aiohttp comes with Hermes' messaging extra.

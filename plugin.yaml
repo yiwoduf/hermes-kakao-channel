@@ -1,0 +1,30 @@
+name: hermes-kakao-channel
+label: KakaoTalk Channel
+kind: platform
+version: 0.1.0
+description: >
+  Talk to Hermes from a KakaoTalk Channel chatbot you own. Runs a local webhook for the Kakao
+  chatbot skill, answers through Kakao's callback URL and keeps late answers until you ask.
+author: Jaeyol Lee
+homepage: https://github.com/yiwoduf/hermes-kakao-channel
+license: MIT
+requires_hermes: ">=1.1.0"
+requires_env:
+  - name: KAKAO_CHANNEL_SECRET
+    description: "Random value (32+ characters) that the Kakao skill sends in the X-Bridge-Secret header"
+    prompt: "Kakao skill secret"
+    url: "https://chatbot.kakao.com"
+    password: true
+optional_env:
+  - name: KAKAO_CHANNEL_ALLOWED_USERS
+    description: "Comma-separated Kakao user IDs (userRequest.user.id) allowed to use the bot"
+    prompt: "Allowed Kakao user IDs"
+    password: false
+  - name: KAKAO_CHANNEL_ALLOW_ALL_USERS
+    description: "Allow every KakaoTalk user (true/false). Unsafe: the agent can run commands"
+    prompt: "Allow all users"
+    password: false
+  - name: KAKAO_CHANNEL_PORT
+    description: "Local webhook port (default 8647)"
+    prompt: "Webhook port"
+    password: false
