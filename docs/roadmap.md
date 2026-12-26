@@ -1,7 +1,8 @@
 # Roadmap
 
 Updated 2026-12-26. Running on the author's KakaoTalk channel since 2026-12-25, 19:04 CST; the live
-test is in progress.
+test is in progress. Confirmed there so far: answers by callback, a real photo, `/new`, the fetch
+button, and approve and deny (an approved email was sent, a denied one was not).
 
 ## Works
 
