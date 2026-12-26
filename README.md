@@ -5,7 +5,7 @@ KakaoTalk Channel chatbot you own.
 
 **[한국어 설치 안내](docs/setup.ko.md)**
 
-> **Pre-release.** Not yet tested on a live KakaoTalk channel; see the [roadmap](docs/roadmap.md).
+> **Pre-release.** Live testing is in progress; see the [roadmap](docs/roadmap.md).
 
 - Runs inside the Hermes gateway. No extra service and no third-party relay.
 - Waits up to 4.5 minutes for an answer. Slower answers are kept and arrive with one tap.

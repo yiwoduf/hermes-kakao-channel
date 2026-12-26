@@ -1,7 +1,7 @@
 # Roadmap
 
-Updated 2026-12-26. Not yet connected to a real KakaoTalk channel; the author's channel still runs
-the prototype bridge.
+Updated 2026-12-26. Running on the author's KakaoTalk channel since 2026-12-25, 19:04 CST; the live
+test is in progress.
 
 ## Works
 
@@ -27,6 +27,9 @@ several approvals in a row, expired approvals, questions with choices.
 
 ## Unknown
 
+- Any held text adds the fetch button to every reply until it is fetched. Hermes' restart notice did
+  this on the live channel. It is now switched off in the setup guide, because a plugin cannot set
+  that default. Decide whether scheduled results should be announced more clearly than by a button.
 - Hermes' own notices (for example about dropped strangers) reach the owner's outbox in English.
   Decide whether to filter them.
 - After an unconfirmed `/new`, a small local model did not recall the earlier message. Check
