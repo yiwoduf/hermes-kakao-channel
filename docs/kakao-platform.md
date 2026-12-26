@@ -12,6 +12,8 @@
 | Quick replies | 10 | Docs |
 | Custom request headers | Supported in the skill settings | Docs |
 | Port 8443 in the skill URL | Works | Measured 2026-12-25 |
+| Photos | The utterance is only a signed URL on `talk.kakaocdn.net` | Measured 2026-12-25 |
+| Quick reply label | We cut at 14 characters, the limit documented for card buttons | Assumed |
 | `user.id` | Up to 70 characters, different for each bot | Docs |
 | Callback on the fallback block | Works, no approval was needed | Measured 2026-12-25 |
 | Hiding the channel | Not possible while a chatbot is connected; search can be off | Measured 2026-12-25 |

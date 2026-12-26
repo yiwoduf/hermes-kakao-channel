@@ -10,6 +10,7 @@ KakaoTalk <- Kakao <- callback URL <- server <- delivery <- transport <-
 | `__init__.py` | Entry point Hermes loads | - |
 | `kakao_channel/plugin.py` | Declares the platform, settings source, home chat | `hermes_sdk` |
 | `kakao_channel/transport.py` | `PlatformAdapter`: aliases, blocked commands, `Inbound`/`Outbound` | `hermes_sdk` |
+| `kakao_channel/approvals.py` | Which approvals wait, and which the user has seen | none |
 | `kakao_channel/delivery.py` | Which answer goes out when; the outbox | none |
 | `kakao_channel/server.py` | Webhook listener and callback client | none |
 | `kakao_channel/payload.py` | Parses the request, checks the callback host | none |
@@ -51,10 +52,29 @@ Limits per chat: 20 windows, 20 held replies. An idle chat uses no memory.
 
 If the block has no callback, the HTTP response itself is the window, with a 4 s deadline.
 
+## Approvals
+
+1. Hermes sends an `ApprovalCard` with a request ID. It is shown with 승인/거절 at once if a window
+   is open, otherwise at the user's next message. It never goes to the outbox.
+2. Several requests are shown one at a time, oldest first.
+3. The button answers exactly that request ID, once only. Hermes refuses if it has ended, and the
+   user is told so. Pressing 승인 for a request not yet seen shows it instead.
+4. While a request waits, other text goes to Hermes marked as conversation, because Hermes would
+   otherwise take a bare "yes" as an approval.
+5. A command too long to show whole can only be denied.
+
+Confirmations such as `/new` get 진행/취소, and questions with choices get one button per choice.
+
+## Photos
+
+Kakao sends a photo as a message that is only a signed `talk.kakaocdn.net` URL. After the
+acknowledgement the plugin downloads it (images only, 20 MB, no redirects), stores it in Hermes'
+media cache and passes it on as an attachment. The URL never reaches the model.
+
 ## Security
 
 - The secret header authenticates Kakao. Kakao does not sign requests.
 - Hermes' allowlist authorizes the person. It refuses everyone when empty.
 - Callbacks go only to HTTPS on `kakao.com`, port 443, without redirects.
-- `/yolo` is refused, because it would switch approvals off from a phone.
+- `/yolo` and `/approvals` are refused, because they can switch approvals off.
 - The listener binds 127.0.0.1. Expose only the webhook path through the tunnel.

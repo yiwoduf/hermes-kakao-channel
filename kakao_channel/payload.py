@@ -7,6 +7,8 @@ import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+MAX_PHOTOS = 10
+
 
 @dataclass(frozen=True, slots=True)
 class SkillRequest:
@@ -14,10 +16,20 @@ class SkillRequest:
     text: str
     callback_url: str | None
     message_id: str
+    photo_urls: tuple[str, ...] = ()
 
 
 def is_kakao_url(url: str) -> bool:
     """Only HTTPS on kakao.com, so a forged request cannot make us call another host."""
+    return _is_https_on(url, "kakao.com")
+
+
+def is_photo_url(url: str) -> bool:
+    """Photos arrive as a message that is only a signed URL on Kakao's file server."""
+    return _is_https_on(url, "talk.kakaocdn.net")
+
+
+def _is_https_on(url: str, domain: str) -> bool:
     try:
         parts = urlsplit(url)
         host, port = parts.hostname or "", parts.port
@@ -27,7 +39,7 @@ def is_kakao_url(url: str) -> bool:
         parts.scheme == "https"
         and parts.username is None
         and port in (None, 443)
-        and (host == "kakao.com" or host.endswith(".kakao.com"))
+        and (host == domain or host.endswith(f".{domain}"))
     )
 
 
@@ -45,4 +57,8 @@ def parse(body: object) -> SkillRequest:
         raise ValueError("unexpected callback host")
     seed = callback or f"{time.time_ns()}:{user_id}"
     message_id = hashlib.sha256(seed.encode()).hexdigest()[:32]
-    return SkillRequest(user_id, text.strip(), callback, message_id)
+    text = text.strip()
+    urls = tuple(text.split())
+    if urls and len(urls) <= MAX_PHOTOS and all(map(is_photo_url, urls)):
+        return SkillRequest(user_id, "", callback, message_id, urls)
+    return SkillRequest(user_id, text, callback, message_id)

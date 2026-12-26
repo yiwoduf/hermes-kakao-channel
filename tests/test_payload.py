@@ -34,3 +34,18 @@ def test_rejects_malformed_bodies(bad):
 def test_rejects_foreign_callbacks(url):
     with pytest.raises(ValueError):
         payload.parse(body(callbackUrl=url))
+
+
+PHOTO = "https://talk.kakaocdn.net/dna/a/b/c/d.jpeg?credential=x&expires=1&signature=y"
+
+
+def test_photo_message():
+    skill = payload.parse(body(utterance=PHOTO))
+    assert (skill.text, skill.photo_urls) == ("", (PHOTO,))
+
+
+@pytest.mark.parametrize("text", [f"look {PHOTO}", "https://evil.com/a.jpeg",
+                                  "https://talk.kakaocdn.net.evil.com/a.jpeg"])
+def test_other_links_stay_text(text):
+    skill = payload.parse(body(utterance=text))
+    assert (skill.text, skill.photo_urls) == (text, ())

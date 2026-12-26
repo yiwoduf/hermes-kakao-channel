@@ -9,7 +9,7 @@ are the plugin; the repository can be cloned straight into `~/.hermes/plugins/`.
 uv sync
 uv run ruff check . && uv run mypy && uv run pytest -q tests
 hermes plugins manifest . --check
-hermes plugins validate . --require-sdk
+hermes plugins validate .
 ```
 
 `tests/test_transport.py` is skipped unless `hermes_sdk` can be imported. To include it, use the
@@ -50,4 +50,6 @@ The first start takes a few minutes. Without a `callbackUrl` the answer comes in
 no Kakao account is needed. Send `답변 받기` to fetch a late one.
 
 Check at least: an answer, a follow-up that needs memory, a slow answer, a stranger, a restart
-while an answer is held.
+while an answer is held, and approvals. For approvals set `approvals.mode: manual`, ask for
+`chmod -R 777` on a scratch directory, and look at the directory's mode after deny, after typing
+"yes" (both must leave it alone) and after the button. A real photo needs a real Kakao channel.

@@ -20,7 +20,7 @@ their code must not be copied.
 ## 3. Only `hermes_sdk` (2026-12-25)
 
 The plugin catalog requires it for new plugins. The SDK is in beta, so Hermes imports are kept to
-two files.
+two files. Decision 7 makes one exception.
 
 ## 4. Send after a short pause, not at the end of the turn (2026-12-25)
 
@@ -35,3 +35,13 @@ also gives scheduled jobs a place: their results wait in the outbox.
 ## 6. No new dependencies (2026-12-25)
 
 aiohttp comes with Hermes' messaging extra.
+
+## 7. One import outside the SDK, for approvals (2026-12-26)
+
+`tools.approval.resolve_gateway_approval_card` answers one approval by its ID. Hermes documents it
+for platform plugins, but `hermes_sdk` has no equivalent, so `validate --require-sdk` fails and the
+plugin cannot enter the official catalog yet. Installing from GitHub is not affected.
+
+We first tried the SDK only: follow `approval.requested`/`resolved` and send `/approve`. In Hermes
+1.1.1 those events have an empty `request_id`, and `/approve` takes the oldest request, so nothing
+guarantees that the approved command is the one on screen. Move to the SDK when it can do this.

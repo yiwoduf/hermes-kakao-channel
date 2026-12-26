@@ -30,5 +30,5 @@ explicit_package_bases = true  # the root __init__.py is the plugin entry, not a
 mypy_path = "."
 
 [[tool.mypy.overrides]]
-module = ["hermes_sdk.*"]
+module = ["hermes_sdk.*", "tools.*"]
 ignore_missing_imports = true

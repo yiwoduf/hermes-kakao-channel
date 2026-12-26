@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -31,6 +31,15 @@ class Store(Protocol):
 
 
 @dataclass(eq=False, slots=True)
+class Notice:
+    """Text that must be seen whole, such as an approval. Never put in the outbox."""
+
+    text: str
+    buttons: Sequence[str]
+    shown: Callable[[], None]
+
+
+@dataclass(eq=False, slots=True)
 class Window:
     id: str
     send: Send
@@ -39,6 +48,8 @@ class Window:
     waiting: bool = False  # opened by the fetch button, no agent turn of its own
     done: bool = False  # its turn ended without text: superseded, or queued to run again
     parts: list[str] = field(default_factory=list)
+    buttons: list[str] = field(default_factory=list)
+    notice: Notice | None = None
     timer: asyncio.Task[None] | None = None
     flush: asyncio.Task[None] | None = None
 
@@ -85,20 +96,43 @@ class Delivery:
         chat = self._chat(chat_id)
         chat.running.discard(window_id)
         for window in chat.windows:
-            if window.id == window_id and not window.parts:
+            if window.id == window_id and window.flush is None:
                 window.done = True
         if not chat.running:
-            for window in [w for w in chat.windows if w.waiting and not w.parts]:
+            for window in [w for w in chat.windows if w.waiting and w.flush is None]:
                 self._add(chat_id, chat, window, self._texts.already_sent)
         self._forget_if_idle(chat_id)
 
-    def deliver(self, chat_id: str, text: str, reply_to: str | None = None) -> None:
+    def wait(self, chat_id: str, window_id: str) -> None:
+        """Keep this window for what the running turn says next."""
+        chat = self._chat(chat_id)
+        if not chat.running:
+            self.fetch(chat_id, window_id)
+            return
+        for window in chat.windows:
+            if window.id == window_id:
+                window.waiting = True
+
+    def show(self, chat_id: str, notice: Notice, reply_to: str | None = None) -> bool:
+        """Show a notice now. False when no window is open; the caller shows it later."""
+        chat = self._chat(chat_id)
+        window = self._pick(chat, reply_to)
+        if window is None or window.notice is not None:
+            self._forget_if_idle(chat_id)
+            return False
+        window.notice = notice
+        self._schedule(chat_id, chat, window)
+        return True
+
+    def deliver(self, chat_id: str, text: str, reply_to: str | None = None,
+                buttons: Sequence[str] = ()) -> None:
         """Take responsibility for text: send it through a window or keep it."""
         chat = self._chat(chat_id)
         window = self._pick(chat, reply_to)
         if window is None:
             self._keep(chat_id, chat, text)
         else:
+            window.buttons.extend(buttons)
             self._add(chat_id, chat, window, text)
         for stale in [w for w in chat.windows if w.done and w is not window]:
             self._close(chat, stale)
@@ -139,6 +173,9 @@ class Delivery:
 
     def _add(self, chat_id: str, chat: Chat, window: Window, text: str) -> None:
         window.parts.append(text)
+        self._schedule(chat_id, chat, window)
+
+    def _schedule(self, chat_id: str, chat: Chat, window: Window) -> None:
         if window.flush is None:
             window.flush = self._spawn(self._flush(chat_id, chat, window))
 
@@ -149,29 +186,39 @@ class Delivery:
     async def _expire(self, chat_id: str, window: Window) -> None:
         await asyncio.sleep(max(0.0, window.deadline - time.monotonic()))
         chat = self._chat(chat_id)
-        if window not in chat.windows or window.parts:
+        if window not in chat.windows or window.flush is not None:
             return  # already answered, or about to be
         self._close(chat, window)
         if window.quiet:
             await self._attempt(window, render.response([self._texts.private]))
-        elif not window.done or chat.outbox:
+        elif not window.done or chat.outbox or chat.running:
             message = render.response([self._texts.late], [self._texts.fetch])
             await self._attempt(window, message)
         self._forget_if_idle(chat_id)
 
     async def _finish(self, chat_id: str, chat: Chat, window: Window) -> None:
         self._close(chat, window)
-        text = "\n\n".join(window.parts)
-        bubbles, rest = render.split(render.plain(text))
+        text, notice = "\n\n".join(window.parts), window.notice
+        if notice is not None:
+            joined = "\n\n".join(filter(None, [render.plain(text), notice.text]))
+            fits = len(joined) <= render.BUBBLE_CHARS
+            bubbles, rest = render.split(joined if fits else notice.text)
+            buttons = list(notice.buttons)
+            after = "" if fits else text  # what to keep once this reply is delivered
+        else:
+            bubbles, rest = render.split(render.plain(text))
+            buttons, after = list(window.buttons), rest
         if not bubbles:
             self._forget_if_idle(chat_id)
             return
-        more = bool(rest or chat.outbox)
-        message = render.response(bubbles, [self._texts.fetch] if more else [])
+        if after or chat.outbox:
+            buttons.append(self._texts.fetch)
         held = text
         try:
-            if await self._attempt(window, message):
-                held = rest
+            if await self._attempt(window, render.response(bubbles, buttons)):
+                held = after
+                if notice is not None and not rest:
+                    notice.shown()
         finally:  # also on shutdown, when this task is cancelled mid-request
             # Look the chat up again: it may have been forgotten and reloaded meanwhile.
             self._keep(chat_id, self._chat(chat_id), held, first=True)

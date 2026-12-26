@@ -18,6 +18,17 @@ class Texts:
     )
     nothing: str = "기다리는 답변이 없습니다."
     already_sent: str = "답변을 이미 보내드렸습니다."
+    approve: str = "승인"
+    deny: str = "거절"
+    proceed: str = "진행"
+    cancel: str = "취소"
+    approval_title: str = "승인이 필요한 작업입니다."
+    approval_help: str = "'승인' 또는 '거절'을 눌러 주세요."
+    approval_too_long: str = "내용이 너무 길어 여기서는 승인할 수 없습니다. 거절만 가능합니다."
+    expired: str = "이 승인 요청은 이미 끝났습니다. 실행하지 않았습니다."
+    no_approval: str = "승인을 기다리는 작업이 없습니다. 이미 만료됐을 수 있습니다."
+    choose_many: str = "번호를 쉼표로 구분해 보내 주세요. 예: 1,3"
+    photo_failed: str = "사진을 받지 못했습니다. 다시 보내 주세요."
     private: str = "비공개 봇입니다."
     blocked: str = "이 명령은 카카오톡에서 사용할 수 없습니다."
 

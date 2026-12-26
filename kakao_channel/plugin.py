@@ -2,14 +2,38 @@
 
 from __future__ import annotations
 
-from hermes_sdk import Plugin
+from collections.abc import Mapping
+
+from hermes_sdk import HookContext, Plugin
+from hermes_sdk.hooks import ApprovalReported, approval
 from hermes_sdk.platform import Platform, PlatformSettings, PlatformTraits
 from hermes_sdk.services import Services
 
 from . import settings
-from .transport import KakaoTransport
+from .approvals import Approvals, Prompt
+from .transport import KakaoTransport, Resolve
 
 plugin = Plugin()
+approvals = Approvals()
+
+
+@plugin.on(approval.resolved)  # type: ignore[untyped-decorator, unused-ignore]
+def _resolved(ctx: HookContext, event: ApprovalReported) -> None:
+    """Stop showing a request that timed out or was answered elsewhere."""
+    if event.surface == "gateway" and event.session_key:
+        approvals.ended(event.session_key, event.command)
+
+
+def _resolver(extra: Mapping[str, object]) -> Resolve:
+    def resolve(prompt: Prompt, choice: str, user_id: str) -> bool:
+        # Not in hermes_sdk yet. Hermes documents it for platform plugins; see docs/decisions.md.
+        from tools.approval import resolve_gateway_approval_card
+
+        return bool(resolve_gateway_approval_card(
+            prompt.session_key, choice, prompt.request_id, actor_id=user_id, extra=dict(extra)))
+
+    return resolve
+
 
 HINT = (
     "You are chatting on KakaoTalk. It shows plain text only, so do not use Markdown or tables. "
@@ -43,7 +67,8 @@ def _configured(services: Services, config: PlatformSettings) -> bool:
 
 
 def _create(services: Services, config: PlatformSettings) -> KakaoTransport:
-    return KakaoTransport(_load(services, config), services.state)
+    return KakaoTransport(_load(services, config), services.state, approvals,
+                          _resolver(config.extra), services.media)
 
 
 def _seed(services: Services) -> dict[str, object]:
@@ -61,6 +86,7 @@ plugin.platform(Platform(
     available=_available,
     configured=_configured,
     create=_create,
+    cards=True,
     seed=_seed,
     allowed_users_env="KAKAO_CHANNEL_ALLOWED_USERS",
     allow_all_env="KAKAO_CHANNEL_ALLOW_ALL_USERS",

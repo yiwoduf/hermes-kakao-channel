@@ -48,6 +48,20 @@ class Server:
             await self._http.close()
             self._http = None
 
+    async def download(self, url: str, limit: int) -> tuple[bytes, str]:
+        """Fetch a photo. Raise ValueError when it is too large or not an image."""
+        if self._http is None:
+            raise ValueError("not connected")
+        async with self._http.get(url, allow_redirects=False) as res:
+            if res.status != 200 or not res.content_type.startswith("image/"):
+                raise ValueError(f"unexpected photo response: http={res.status}")
+            data = bytearray()
+            async for chunk in res.content.iter_chunked(64 * 1024):
+                data += chunk
+                if len(data) > limit:
+                    raise ValueError("photo is too large")
+            return bytes(data), res.content_type
+
     async def _skill(self, request: web.Request) -> web.Response:
         given = request.headers.get(SECRET_HEADER, "")
         if not hmac.compare_digest(given.encode(), self._settings.secret.encode()):

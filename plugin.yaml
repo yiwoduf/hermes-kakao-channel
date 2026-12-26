@@ -28,3 +28,5 @@ optional_env:
     description: "Local webhook port (default 8647)"
     prompt: "Webhook port"
     password: false
+provides_hooks:
+  - post_approval_response

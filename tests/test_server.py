@@ -46,7 +46,7 @@ async def rig(monkeypatch):
         class Rig:
             pass
         r = Rig()
-        r.calls, r.posts, r.status, r.client = calls, posts, status, client
+        r.calls, r.posts, r.status, r.client, r.server = calls, posts, status, client, server
         r.url = f"http://127.0.0.1:{kakao_port}/cb"
         yield r
     await server.stop()
@@ -102,3 +102,23 @@ async def test_without_callback_the_response_is_the_answer(rig):
 def test_invalid_settings(args):
     with pytest.raises(ValueError):
         load(*args)
+
+
+async def test_photo_download_limits(rig):
+    async def photo(request):
+        kind = request.query.get("type", "image/jpeg")
+        return web.Response(body=b"x" * 1000, content_type=kind)
+
+    app = web.Application()
+    app.router.add_get("/p", photo)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = free_port()
+    await web.TCPSite(runner, "127.0.0.1", port).start()
+    url = f"http://127.0.0.1:{port}/p"
+    assert await rig.server.download(url, 1000) == (b"x" * 1000, "image/jpeg")
+    with pytest.raises(ValueError):
+        await rig.server.download(url, 999)
+    with pytest.raises(ValueError):
+        await rig.server.download(f"{url}?type=text/html", 1000)
+    await runner.cleanup()

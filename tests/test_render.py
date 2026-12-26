@@ -22,3 +22,8 @@ def test_quick_replies_are_unique_and_capped():
     buttons = ["a", "a", *map(str, range(20))]
     replies = render.response(["t"], buttons)["template"]["quickReplies"]
     assert len(replies) == 10 and len({r["label"] for r in replies}) == 10
+
+
+def test_commands_are_shown_exactly():
+    command = "echo **x** # note\n[a](https://b.c)"
+    assert render.verbatim(f"```\n{command}\n```") == command
