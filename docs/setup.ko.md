@@ -8,9 +8,15 @@
 - 본인 소유의 카카오톡 채널과 챗봇([챗봇 관리자센터](https://chatbot.kakao.com))
 - 외부에서 접속할 수 있는 HTTPS 주소(Tailscale Funnel, Cloudflare Tunnel 등)
 
-## 1. 플러그인 설정
+## 1. 플러그인 설치와 설정
 
-`KAKAO_CHANNEL_SECRET`에 32자 이상의 무작위 값을 넣습니다. `openssl rand -hex 32`로 만들 수 있습니다.
+```bash
+hermes plugins install yiwoduf/hermes-kakao-channel --enable
+```
+
+설치 중에 `KAKAO_CHANNEL_SECRET`을 물으면 32자 이상의 무작위 값을 넣습니다.
+`openssl rand -hex 32`로 만들 수 있고, 3단계에서 카카오에도 같은 값을 넣습니다. 설정을 바꾼 뒤에는
+Hermes 게이트웨이를 재시작합니다.
 
 | 이름 | 설명 |
 |---|---|
@@ -28,7 +34,8 @@ tailscale funnel --bg --https=8443 --set-path /kakao http://127.0.0.1:8647/kakao
 
 ## 3. 카카오 설정
 
-1. **스킬**을 만듭니다. URL은 `https://<주소>/kakao/skill`, 헤더 이름은 `X-Bridge-Secret`입니다.
+1. **스킬**을 만듭니다. URL은 `https://<주소>/kakao/skill`, 헤더 이름은
+   `X-Bridge-Secret`, 헤더값은 1단계의 비밀값입니다.
 2. **시나리오 > 폴백 블록**의 파라미터 설정에서 스킬을 고르고, 응답을 **스킬데이터 사용**으로 바꿉니다.
 3. 오른쪽 위 `...` > **Callback 설정**을 켜고 대기 메시지를 적습니다.
 4. 저장하고 **배포**합니다. 수정할 때마다 다시 배포해야 합니다.

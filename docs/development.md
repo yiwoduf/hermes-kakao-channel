@@ -3,6 +3,24 @@
 Needs [uv](https://docs.astral.sh/uv/). The files at the top level (`plugin.yaml`, `__init__.py`)
 are the plugin; the repository can be cloned straight into `~/.hermes/plugins/`.
 
+## Rules
+
+1. Only `kakao_channel/plugin.py` and `kakao_channel/transport.py` may import Hermes, and only
+   from `hermes_sdk`. The one exception is the approval resolver in `plugin.py` (decision 7).
+   Everything else stays testable without Hermes.
+2. An answer is never lost silently. If a send fails, the text goes to the outbox.
+3. Never report a message as delivered before Kakao confirms it.
+4. Check the secret header before parsing the body. `user.id` alone proves nothing.
+5. Never log message text, secrets, callback URLs or full user IDs.
+6. No approval may be answered before the user has seen it. Answer by request ID, never with
+   `/approve`, which takes the oldest request.
+7. No new runtime dependency without an entry in [decisions.md](decisions.md).
+8. Do not copy code from the unlicensed projects named in [decisions.md](decisions.md).
+
+Update the docs in the same commit: `roadmap.md` when something is finished or discovered,
+`decisions.md` when a choice is made, `kakao-platform.md` when a Kakao fact is measured. Check
+Hermes APIs against the installed version, because the Python SDK is in beta.
+
 ## Checks
 
 ```bash
@@ -28,6 +46,9 @@ Pytest settings live in `tests/pytest.ini`. In `pyproject.toml` they would make 
 root `__init__.py`, which only works inside Hermes.
 
 ## Try it in a real Hermes
+
+Do this for every change to delivery, approvals or the transport. Unit tests passed while real bugs
+in all three were still there.
 
 Hermes allows one gateway per host, so use Docker. Never use your own `~/.hermes`.
 

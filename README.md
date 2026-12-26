@@ -25,6 +25,16 @@ scheduled results wait until you ask for them.
 
 ## Development
 
-Start with [AGENTS.md](AGENTS.md).
+Read [docs/development.md](docs/development.md) first: it has the rules, the checks and how to try
+a change in a real Hermes.
+
+| Document | What it answers |
+|---|---|
+| [setup.ko.md](docs/setup.ko.md) | How do I install it? (Korean) |
+| [architecture.md](docs/architecture.md) | How do the parts fit together? How is an answer delivered? |
+| [kakao-platform.md](docs/kakao-platform.md) | What does Kakao allow, and how do we know? |
+| [decisions.md](docs/decisions.md) | Why is it built this way? |
+| [development.md](docs/development.md) | How do I change it safely? |
+| [roadmap.md](docs/roadmap.md) | What works, what is next, what is unknown? |
 
 MIT license. Not affiliated with Kakao or Nous Research.
