@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable, Coroutine
 from typing import Literal
 
@@ -37,6 +38,9 @@ UNAUTHORIZED_BUDGET = 3.0  # time for Hermes to send a pairing code, if pairing 
 PHOTO_LIMIT = 20 * 1024 * 1024
 Resolve = Callable[[Prompt, str, str], bool]  # (prompt, choice, user ID) -> was it still open?
 ACCEPTED = Receipt(False, final=False)  # not delivered yet; the plugin finishes it
+RELOAD_SECONDS = 2.0  # Hermes needs under a second to load the plugins again
+DRAIN_SECONDS = 300.0  # let a running answer finish before reconnecting
+NOTICE_DELAY = 0.7  # Kakao needs our acknowledgement before the callback
 
 
 class KakaoTransport:
@@ -51,6 +55,9 @@ class KakaoTransport:
         self._full_commands: dict[str, str] = {}
         self._confirming: set[str] = set()
         self._tasks: set[asyncio.Task[None]] = set()
+        self._wake = asyncio.Event()
+        self._ended = False
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     # ---- connection ----
 
@@ -66,15 +73,55 @@ class KakaoTransport:
                                  retryable=True)
             return False
         self._server = server
+        self._loop = asyncio.get_running_loop()
+        if self._ended:  # unloaded before we were connected
+            self._wake.set()
+        self._spawn(self._watch(report_failure))
         return True
+
+    def _store_alive(self) -> bool:
+        """Hermes cuts off our services when it reloads plugins, yet keeps us running."""
+        try:
+            self._store.get("alive")
+        except RuntimeError:
+            return False
+        return True
+
+    def services_ended(self) -> None:
+        """Hermes is unloading the plugin that made us. Called from any thread."""
+        self._ended = True
+        if self._loop is not None and not self._loop.is_closed():
+            self._loop.call_soon_threadsafe(self._wake.set)
+
+    async def _watch(self, report_failure: ReportFailure) -> None:
+        """Ask Hermes for a new transport, with working services, once ours end."""
+        await self._wake.wait()
+        log.warning("kakao: Hermes reloaded its plugins, reconnecting")
+        await asyncio.sleep(RELOAD_SECONDS)
+        deadline = time.monotonic() + DRAIN_SECONDS
+        # The other tasks are photo downloads and reconnect notices.
+        while self._delivery.busy() or len(self._tasks) > 1:  # noqa: ASYNC110 (several sources)
+            if time.monotonic() > deadline:
+                break
+            await asyncio.sleep(0.2)
+        await report_failure("Hermes reloaded its plugins", retryable=True)
+
+    async def _say_reconnecting(self, send: Send) -> None:
+        await asyncio.sleep(NOTICE_DELAY)
+        try:
+            await send(render.response([self._settings.texts.reconnecting]))
+        finally:
+            self._wake.set()
 
     async def disconnect(self) -> None:
         for task in list(self._tasks):
             task.cancel()
         if self._server is not None:
-            await self._delivery.close()
-            await self._server.stop()
-            self._server = None
+            try:
+                await self._delivery.close()
+            finally:  # a listener left behind would block the next connection
+                await self._server.stop()
+                self._server = None
         self._dispatch = self._authorized = None
 
     async def get_chat_info(self, chat_id: str) -> ChatInfo:
@@ -86,6 +133,8 @@ class KakaoTransport:
         if self._server is None:
             return Receipt(False, error="not connected", never_sent=True)
         chat_id, text, payload = message.chat_id, message.text, message.payload
+        if not self._delivery.knows(chat_id) and not self._store_alive():
+            return Receipt(False, error="reconnecting", never_sent=True)
         if isinstance(payload, ApprovalCard):
             return self._send_approval(chat_id, text, payload)
         if isinstance(payload, ClarifyCard):
@@ -156,6 +205,10 @@ class KakaoTransport:
         allowed = await self._authorized(skill.user_id)
         if not allowed:
             budget = min(budget, UNAUTHORIZED_BUDGET)
+        if not self._delivery.knows(chat_id) and not self._store_alive():
+            if allowed:
+                self._spawn(self._say_reconnecting(send))
+            return False
         if not self._delivery.open(chat_id, window, send, budget, quiet=not allowed):
             return False
         text = ALIASES.get(skill.text, skill.text)

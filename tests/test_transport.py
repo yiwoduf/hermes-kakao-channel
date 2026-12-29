@@ -235,3 +235,129 @@ async def test_photo(rig, monkeypatch):
     assert len(inbound) == 1 and inbound[0].kind == "photo"
     assert inbound[0].media == (Attachment("/cache/3", "image/jpeg"),)
     assert shown == [T.photo_failed]
+
+
+class CutOffStore(Store):
+    """What Hermes leaves us with after it reloads plugins."""
+
+    dead = False
+
+    def get(self, key, default=None):
+        self._check()
+        return super().get(key, default)
+
+    def set(self, key, value):
+        self._check()
+        super().set(key, value)
+
+    def delete(self, key):
+        self._check()
+        super().delete(key)
+
+    def _check(self):
+        if self.dead:
+            raise RuntimeError("plugin activation has been disposed")
+
+
+@pytest.fixture
+async def reloaded(unused_tcp_port, monkeypatch):
+    monkeypatch.setattr("kakao_channel.transport.RELOAD_SECONDS", 0.1)
+    store, failures, shown, inbound = CutOffStore(), [], [], []
+    settings = Settings("s" * 40, port=unused_tcp_port)
+
+    def build():
+        return KakaoTransport(settings, store, Approvals(), lambda *a: True, FakeMedia())
+
+    async def dispatch(message):
+        inbound.append(message)
+
+    async def authorized(user_id, chat_type="dm", chat_id=None):
+        return user_id == "owner"
+
+    async def report_failure(reason, *, retryable):
+        failures.append(retryable)
+
+    async def phone(message):
+        shown.append(message["template"]["outputs"][0]["simpleText"]["text"])
+        return True
+
+    async def connect(transport):
+        return await transport.connect(dispatch, report_failure=report_failure,
+                                       is_reconnect=False, authorized=authorized)
+
+    async def say(transport, user="owner", window="m1"):
+        await transport._receive(SkillRequest(user, "hi", "https://kakao.com", window), phone, 5)
+
+    transport = build()
+    assert await connect(transport)
+    yield transport, store, failures, shown, inbound, say, build, connect
+    await transport.disconnect()
+
+
+async def test_a_reload_asks_for_a_new_transport_without_a_message(reloaded):
+    transport, store, failures, *_ = reloaded
+    await asyncio.sleep(0.3)
+    assert failures == []
+    await asyncio.to_thread(transport.services_ended)  # Hermes unloads on another thread
+    store.dead = True
+    await asyncio.sleep(0.5)
+    assert failures == [True]  # retryable, once
+
+
+async def test_a_message_after_a_reload_gets_a_notice(reloaded):
+    transport, store, failures, shown, inbound, say, *_ = reloaded
+    store.dead = True
+    await say(transport)
+    await say(transport, user="stranger", window="m2")
+    await asyncio.sleep(1.2)
+    assert shown == [Texts().reconnecting] and inbound == [] and failures == [True]
+    refused = await transport.send(Outbound("owner", "scheduled"))
+    assert refused.never_sent
+
+
+async def test_a_running_answer_is_delivered_before_reconnecting(reloaded):
+    transport, store, failures, shown, _, say, *_ = reloaded
+    await say(transport)
+    await transport.processing_started("owner", "m1")
+    transport.services_ended()
+    store.dead = True
+    await asyncio.sleep(0.4)
+    assert failures == []
+    await transport.send(Outbound("owner", "answer", "m1"))
+    await asyncio.sleep(0.9)
+    await transport.processing_finished("owner", "m1", "success")
+    await asyncio.sleep(0.5)
+    assert shown == ["answer"] and failures == [True]
+
+
+async def test_the_port_is_released_when_the_store_is_cut_off(reloaded):
+    transport, store, _, _, _, say, build, connect = reloaded
+    await say(transport)
+    transport._delivery._chat("owner").windows[0].parts.append("unsent")
+    store.dead = True
+    await transport.disconnect()
+    store.dead = False
+    following = build()
+    assert await connect(following)
+    await following.disconnect()
+
+
+async def test_unloading_the_plugin_reaches_its_transports(reloaded):
+    from kakao_channel import plugin
+
+    transport, _, failures, *_ = reloaded
+    plugin.live.add(transport)
+    plugin._setup(None)()
+    await asyncio.sleep(0.5)
+    assert failures == [True]
+
+
+async def test_unloading_before_connecting_is_not_missed(reloaded):
+    transport, _, failures, _, _, _, build, connect = reloaded
+    await transport.disconnect()
+    following = build()
+    following.services_ended()
+    assert await connect(following)
+    await asyncio.sleep(0.5)
+    await following.disconnect()
+    assert failures == [True]

@@ -71,6 +71,8 @@ The first start takes a few minutes. Without a `callbackUrl` the answer comes in
 no Kakao account is needed. Send `답변 받기` to fetch a late one.
 
 Check at least: an answer, a follow-up that needs memory, a slow answer, a stranger, a restart
-while an answer is held, and approvals. For approvals set `approvals.mode: manual`, ask for
+while an answer is held, a plugin reload, and approvals. For the reload, send `reload-plugins` to the
+gateway's control socket (`gateway.control_socket.query_gateway_control`) inside the container; `/help`
+must answer again within about 10 s, without a model. For approvals set `approvals.mode: manual`, ask for
 `chmod -R 777` on a scratch directory, and look at the directory's mode after deny, after typing
 "yes" (both must leave it alone) and after the button. A real photo needs a real Kakao channel.

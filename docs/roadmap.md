@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-26. Running on the author's KakaoTalk channel since 2026-12-25, 19:04 CST; the live
+Updated 2026-12-28. Running on the author's KakaoTalk channel since 2026-12-25, 19:04 CST; the live
 test is in progress. Confirmed there so far: answers by callback, a real photo, `/new`, the fetch
 button, and approve and deny (an approved email was sent, a denied one was not).
 
@@ -14,6 +14,8 @@ Checked in Hermes 1.1.1 (Docker), without Kakao's callback:
 - Approve and deny buttons, checked by their effect on a file; typing "yes" does not approve
 - Buttons to confirm `/new`
 - Photos reach the model (with a local test picture in place of Kakao's file server)
+- Recovers by itself after Hermes reloads its plugins, three times in a row and after a change to our
+  own code. The version before it stayed broken in the same setup. Not yet seen on the live channel
 
 Checked by unit tests only: callback posting, photo download, overflow, duplicate requests, limits,
 several approvals in a row, expired approvals, questions with choices.

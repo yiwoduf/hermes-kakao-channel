@@ -11,6 +11,7 @@ KakaoTalk Channel chatbot you own.
 - Waits up to 4.5 minutes for an answer. Slower answers are kept and arrive with one tap.
 - Only people on your allowlist reach the agent.
 - Approve or deny risky commands with a button, and send photos.
+- Reconnects by itself when Hermes reloads its plugins, for example after a plugin update.
 
 ## What it does on your computer
 

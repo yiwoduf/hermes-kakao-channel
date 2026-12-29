@@ -30,6 +30,7 @@ class Texts:
     choose_many: str = "번호를 쉼표로 구분해 보내 주세요. 예: 1,3"
     photo_failed: str = "사진을 받지 못했습니다. 다시 보내 주세요."
     private: str = "비공개 봇입니다."
+    reconnecting: str = "다시 연결하는 중입니다. 10초쯤 뒤에 한 번 더 보내 주세요."
     blocked: str = "이 명령은 카카오톡에서 사용할 수 없습니다."
 
 

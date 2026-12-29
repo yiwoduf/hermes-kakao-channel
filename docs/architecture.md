@@ -52,6 +52,25 @@ Limits per chat: 20 windows, 20 held replies. An idle chat uses no memory.
 
 If the block has no callback, the HTTP response itself is the window, with a 4 s deadline.
 
+## Reconnecting after a plugin reload
+
+Installing or updating any plugin makes Hermes load all of them again. It ends the services it gave us,
+such as the outbox storage, but keeps our transport running when our own code did not change. Such a
+transport can receive a message and can do nothing with it.
+
+1. `plugin.py` registers a setup function. Hermes calls its cleanup just before it unloads us.
+2. The cleanup tells every live transport that its services have ended.
+3. The transport waits 2 s for the reload, lets a running answer finish (300 s at most), and calls
+   `report_failure(retryable=True)`.
+4. Hermes disconnects it and builds a new one with working services. Measured in Docker: answering
+   again within about 6 s.
+
+There is no polling. As a fallback, a message from a chat not in memory checks the storage first. If it
+is gone, the user is asked to send the message again and step 3 starts. That message is not kept.
+
+An answer that must go to the outbox after the services have ended cannot be saved. The log then has
+`outbox not saved` with a count.
+
 ## Approvals
 
 1. Hermes sends an `ApprovalCard` with a request ID. It is shown with 승인/거절 at once if a window

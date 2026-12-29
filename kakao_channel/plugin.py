@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from weakref import WeakSet
 
 from hermes_sdk import HookContext, Plugin
 from hermes_sdk.hooks import ApprovalReported, approval
 from hermes_sdk.platform import Platform, PlatformSettings, PlatformTraits
-from hermes_sdk.services import Services
+from hermes_sdk.services import Services, SetupContext
 
 from . import settings
 from .approvals import Approvals, Prompt
@@ -15,6 +16,17 @@ from .transport import KakaoTransport, Resolve
 
 plugin = Plugin()
 approvals = Approvals()
+live: WeakSet[KakaoTransport] = WeakSet()
+
+
+@plugin.setup  # type: ignore[untyped-decorator, unused-ignore]
+def _setup(ctx: SetupContext) -> Callable[[], None]:
+    """Return what Hermes calls before it unloads us, while our services still work."""
+    def unload() -> None:
+        for transport in list(live):
+            transport.services_ended()
+
+    return unload
 
 
 @plugin.on(approval.resolved)  # type: ignore[untyped-decorator, unused-ignore]
@@ -67,8 +79,10 @@ def _configured(services: Services, config: PlatformSettings) -> bool:
 
 
 def _create(services: Services, config: PlatformSettings) -> KakaoTransport:
-    return KakaoTransport(_load(services, config), services.state, approvals,
-                          _resolver(config.extra), services.media)
+    transport = KakaoTransport(_load(services, config), services.state, approvals,
+                               _resolver(config.extra), services.media)
+    live.add(transport)
+    return transport
 
 
 def _seed(services: Services) -> dict[str, object]:

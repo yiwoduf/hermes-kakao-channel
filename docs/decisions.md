@@ -45,3 +45,14 @@ plugin cannot enter the official catalog yet. Installing from GitHub is not affe
 We first tried the SDK only: follow `approval.requested`/`resolved` and send `/approve`. In Hermes
 1.1.1 those events have an empty `request_id`, and `/approve` takes the oldest request, so nothing
 guarantees that the approved command is the one on screen. Move to the SDK when it can do this.
+
+## 8. Reconnect through `report_failure` after a plugin reload (2026-12-28)
+
+Updating other plugins on the live gateway ended our services while our listener stayed up. Every
+message crashed with `plugin activation has been disposed`, and KakaoTalk showed a skill error until
+the gateway was restarted.
+
+We first checked the storage every 5 s. That worked, but the SDK's setup cleanup announces the unload,
+so nothing needs to run in between. `report_failure` is also in the SDK and makes Hermes rebuild the
+whole transport, so we never handle new services ourselves. Remove this when Hermes rebuilds a
+transport whose services it has ended.

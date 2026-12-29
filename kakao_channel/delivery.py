@@ -149,6 +149,15 @@ class Delivery:
         elif not chat.running:
             self._add(chat_id, chat, window, self._texts.nothing)
 
+    def knows(self, chat_id: str) -> bool:
+        """The chat is in memory, so it can be served without reading the store."""
+        return chat_id in self._chats
+
+    def busy(self) -> bool:
+        """A reply is still owed or a turn is running."""
+        return any(chat.running or any(not w.done for w in chat.windows)
+                   for chat in self._chats.values())
+
     async def close(self) -> None:
         """Keep unsent text and stop every timer."""
         for chat_id, chat in self._chats.items():
@@ -242,10 +251,13 @@ class Delivery:
 
     def _save(self, chat_id: str, chat: Chat) -> None:
         key = f"outbox:{chat_id}"
-        if chat.outbox:
-            self._store.set(key, list(chat.outbox))
-        else:
-            self._store.delete(key)
+        try:
+            if chat.outbox:
+                self._store.set(key, list(chat.outbox))
+            else:
+                self._store.delete(key)
+        except RuntimeError:  # the store was cut off by a plugin reload; shutdown must still finish
+            log.warning("kakao: outbox not saved, %d held replies", len(chat.outbox))
 
     def _chat(self, chat_id: str) -> Chat:
         chat = self._chats.get(chat_id)
